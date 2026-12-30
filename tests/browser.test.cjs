@@ -151,6 +151,43 @@ test('fixture browser checks', async (t) => {
     assert.equal(await page.locator('#pProfile').getAttribute('href'), 'kg.html?id=missing');
   });
 
+  await t.test('domain names sit in a readable legend and the chart stays inside the card', async () => {
+    await page.goto(baseUrl);
+    await eventually(page, () => document.querySelectorAll('#domain-legend li').length === 3);
+    await eventually(page, () => document.querySelectorAll('#graph circle').length > 0);
+    assert.equal(await page.locator('text.node-label').evaluateAll((nodes) =>
+      nodes.filter((node) => getComputedStyle(node).display !== 'none').length), 0,
+    'No text is drawn over the bubbles at the root view');
+    assert.deepEqual(await page.locator('#domain-legend .domain-label').allTextContents(),
+      ['Cross-domain 6 KGs', 'Geography & Environment 2 KGs', 'Domain not specified 1 KG']);
+    assert.deepEqual(await page.locator('#domain-legend .domain-swatch').evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).backgroundColor)),
+    ['rgb(45, 75, 143)', 'rgb(15, 143, 166)', 'rgb(45, 75, 143)']);
+    assert.equal(await page.locator('#domain-legend').evaluate((legend) =>
+      getComputedStyle(legend.querySelector('.domain-swatch')).borderRadius), '50%');
+    const geometry = await page.evaluate(() => {
+      const card = document.querySelector('.graph-card').getBoundingClientRect();
+      const hint = document.querySelector('.viz-note').getBoundingClientRect();
+      const circles = [...document.querySelectorAll('#graph circle')].map((circle) => circle.getBoundingClientRect());
+      return {
+        outside: circles.filter((circle) => circle.left < card.left - 1 || circle.right > card.right + 1 ||
+          circle.top < card.top - 1 || circle.bottom > hint.top + 1).length,
+        hintHeight: hint.height,
+        circles: circles.length
+      };
+    });
+    assert.ok(geometry.hintHeight > 0, 'The hint text stays visible');
+    assert.equal(geometry.outside, 0, 'Every bubble stays inside the card above the hint text');
+    assert.ok(geometry.circles > 1);
+    await page.locator('#graph circle').evaluateAll((nodes) =>
+      nodes.find((node) => node.__data__.depth === 1).dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await eventually(page, () => [...document.querySelectorAll('text.node-label')]
+      .some((node) => getComputedStyle(node).display !== 'none'));
+    assert.ok(await page.locator('text.node-label').evaluateAll((nodes) => nodes
+      .filter((node) => getComputedStyle(node).display !== 'none')
+      .every((node) => node.__data__.depth === 2)), 'Zoomed views label knowledge graphs only');
+  });
+
   await t.test('homepage lists share one count request and handle loading, zero and failure', async () => {
     const previous = downloadBatches.length;
     delayDownloads = true;
