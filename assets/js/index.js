@@ -498,7 +498,7 @@ ORDER BY DESC(?lastModified)`;
         '<li>' +
         '<span class="domain-swatch" style="background:' + KGUtils.colorForDomain(domain) + '" aria-hidden="true"></span>' +
         '<span class="domain-label">' + escapeHtml(domain) +
-        ' <span class="domain-count">' + count + (count === 1 ? " KG" : " KGs") + '</span></span>' +
+        '\u00a0<span class="domain-count">' + count + (count === 1 ? " KG" : " KGs") + '</span></span>' +
         '</li>'
       ))
       .join("");
@@ -538,7 +538,7 @@ ORDER BY DESC(?lastModified)`;
     const domainCounts = data.reduce((acc, item) => {
       acc[item.domain] = (acc[item.domain] || 0) + 1;
       return acc;
-    }, {});
+    }, Object.create(null));
     renderDomainLegend(domainCounts);
 
     function circleWeight(item) {
@@ -553,7 +553,15 @@ ORDER BY DESC(?lastModified)`;
     let W = dims[0];
     let H = dims[1];
     // Keep every bubble inside the card and clear of the hint text at its bottom.
+    // The hint wraps to two or three lines on narrow screens, so its height is
+    // measured instead of assumed.
     const CHART_PADDING = { top: 14, right: 10, bottom: 34, left: 10 };
+    const hint = card.querySelector(".viz-note");
+
+    function bottomInset() {
+      const hintHeight = hint ? hint.getBoundingClientRect().height : 0;
+      return Math.max(CHART_PADDING.bottom, Math.ceil(hintHeight) + 16);
+    }
 
     function pack() {
       return window.d3
@@ -592,12 +600,13 @@ ORDER BY DESC(?lastModified)`;
     }
 
     function fitView(target) {
+      const bottom = bottomInset();
       const width = Math.max(W - CHART_PADDING.left - CHART_PADDING.right, 1);
-      const height = Math.max(H - CHART_PADDING.top - CHART_PADDING.bottom, 1);
+      const height = Math.max(H - CHART_PADDING.top - bottom, 1);
       return {
         k: Math.min(width / target[2], height / target[2]),
         dx: (CHART_PADDING.left - CHART_PADDING.right) / 2,
-        dy: (CHART_PADDING.top - CHART_PADDING.bottom) / 2
+        dy: (CHART_PADDING.top - bottom) / 2
       };
     }
 
@@ -660,7 +669,7 @@ ORDER BY DESC(?lastModified)`;
       .join("text")
       .attr("class", "node-label")
       .style("font-size", (d) => kgLabelSizeForFocus(d, root))
-      .style("font-weight", (d) => (d.depth === 1 ? 700 : 600))
+      .style("font-weight", 600)
       .style("fill", "#fff")
       .style("fill-opacity", (d) => labelOpacityForFocus(d, root))
       .style("display", (d) => (labelVisibleForFocus(d, root) ? "inline" : "none"))
